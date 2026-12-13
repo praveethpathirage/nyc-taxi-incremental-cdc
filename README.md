@@ -30,3 +30,10 @@ Track bundled synthetic fixtures and code; never commit the working cache, crede
 virtual environments, or LMS materials. Dependency installation may require internet;
 the lab data path does not. The separate optional integration script needs a fresh
 `nyc_taxi_lab03_test` database. No real TLC data or full historical archive is required.
+## Lab 03 Implementation Outcomes
+
+- **Unit Tests:** All 9 unit tests in `tests/` (`test_policy.py` and `test_samples.py`) passed after implementing `choose_action` in `etl/policy.py`.
+- **Incremental Loading & Idempotency:** Implemented atomic monthly replacement (`apply_month`) and bounded range loading (`run_range`) in `etl/pipeline.py`. Initial 3-month load (`2024-01` to `2024-03`) ingested 7 accepted rows with a total fare of `130.00`, and repeated runs confirmed idempotent `SKIP` behavior.
+- **Failure Recovery & Correction:** Staged the corrected `2024-01` fixture and simulated failure after `DELETE` (`--force --fail-after-delete`). Verified transactional rollback preserved all 7 original rows (`130.00`) while logging the failure in `meta.ingestion_failures`. Normal retry replaced January, yielding 6 accepted rows and `103.00` total fare, followed by `SKIP` on rerun.
+- **dbt Reconciliation:** Verified `dbt debug` against `nyc_taxi_lab03` and ran `dbt build`. All dbt tests passed, and `raw.yellow_taxi_trips`, `analytics_core.fct_trips`, and `analytics_marts.daily_taxi_report` reconciled at 6 trips and `103.00` total fare (unknown March pickup zone mapped to `Unknown`).
+- **Trigger-Based CDC:** Implemented atomic CDC event application and checkpointing in `sql/cdc_demo/apply.sql`. Verified initial apply (`checkpoint = 3`), simulated rollback safety, replay idempotency (`checkpoint = 6`), and zero-row `EXCEPT` reconciliation between `source_customers` and `target_customers`.
